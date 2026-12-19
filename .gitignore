@@ -1,0 +1,13 @@
+# OS & editor files
+.DS_Store
+*.swp
+*.swo
+*~
+
+# Local caches, logs, and downloaded weights
+*.log
+__pycache__/
+.venv/
+weights/
+cache/
+profiles/

@@ -1,0 +1,117 @@
+# GKE Deployment for Inkling-2-Small on 4-chip TPU v7x replicas (TP=8 / EP=8)
+# with SGLang Raiden Host-DRAM HiCache and llm-d endpoint discovery labels.
+#
+# Usage:
+#   kubectl create configmap inkling2-serve-script \
+#     --from-file=serve_256k_hicache.sh=../sglang/serve_256k_hicache.sh
+#   kubectl apply -f tpu-deployment.yaml
+#
+# Notes:
+# - Default replicas: 2 (8 TPU v7x chips total behind llmd-router.yaml).
+# - If weights sit in tmpfs (emptyDir Memory), keep HICACHE_RATIO="1.3" (~318 GB host pool).
+# - If weights are mounted from Hyperdisk ML or GCS FUSE, you can raise HICACHE_RATIO to "2.5"-"3.0"
+#   and update lruCapacityPerServer in llmd-router.yaml accordingly.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: inkling2-small-tpu7x
+  labels:
+    app: inkling2-small-tpu7x
+spec:
+  replicas: 2
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: inkling2-small-tpu7x
+  template:
+    metadata:
+      labels:
+        app: inkling2-small-tpu7x
+        llm-d.ai/guide: inkling2-small
+        llm-d.ai/inference-serving: "true"
+    spec:
+      nodeSelector:
+        cloud.google.com/gke-tpu-accelerator: tpu7x
+        cloud.google.com/gke-tpu-topology: 2x2x1
+      tolerations:
+        - key: google.com/tpu
+          operator: Exists
+          effect: NoSchedule
+      volumes:
+        - name: dshm
+          emptyDir:
+            medium: Memory
+            sizeLimit: 64Gi
+        # Replace with a Hyperdisk ML PVC in production to free ~366 GiB of host RAM for HiCache.
+        - name: workdir
+          emptyDir:
+            medium: Memory
+            sizeLimit: 450Gi
+        - name: serve-script
+          configMap:
+            name: inkling2-serve-script
+            defaultMode: 0755
+      containers:
+        - name: sglang-tpu
+          image: lmsysorg/sglang:inkling-2-mini-tpu
+          command: ["/scripts/serve_256k_hicache.sh"]
+          ports:
+            - name: http
+              containerPort: 8000
+              protocol: TCP
+          env:
+            - name: PORT
+              value: "8000"
+            - name: MODEL_PATH
+              value: "thinkingmachines/Inkling-2-Small"
+            - name: HF_HOME
+              value: "/work/hf"
+            - name: XDG_CACHE_HOME
+              value: "/work/cache"
+            - name: TMPDIR
+              value: "/work/tmp"
+            - name: HICACHE_MODE
+              value: "on"
+            - name: HICACHE_RATIO
+              value: "1.3"
+            - name: HICACHE_WRITE_POLICY
+              value: "write_through"
+            # Uncomment if your Hugging Face checkpoint requires authentication:
+            # - name: HF_TOKEN
+            #   valueFrom:
+            #     secretKeyRef:
+            #       name: hf-token
+            #       key: token
+          resources:
+            requests:
+              google.com/tpu: "4"
+            limits:
+              google.com/tpu: "4"
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 120
+            periodSeconds: 15
+            timeoutSeconds: 5
+          volumeMounts:
+            - name: dshm
+              mountPath: /dev/shm
+            - name: workdir
+              mountPath: /work
+            - name: serve-script
+              mountPath: /scripts
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: inkling2-small-tpu7x
+spec:
+  clusterIP: None
+  selector:
+    app: inkling2-small-tpu7x
+  ports:
+    - name: http
+      port: 8000
+      targetPort: 8000
