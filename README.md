@@ -1,27 +1,19 @@
 # TPU Inference Recipes
 
-Tested, production-oriented serving recipes, GKE/router manifests, and silicon benchmarks for running open-weight models on Google Cloud TPUs.
+Serving configs and measured benchmarks for open-weight models on Google Cloud TPUs. Each model folder has the numbers first, then the launch scripts that produced them.
 
-Every recipe here is backed by live TPU measurements—launch flags, memory budgets, routing settings, and the exact trade-offs between single-host serving, host-DRAM KV offloading, and prefill/decode disaggregation.
+| Model | Hardware | Engine | Measured | Recipe |
+| --- | --- | --- | --- | --- |
+| [Inkling-2-Small](https://huggingface.co/thinkingmachines/Inkling-2-Small) | TPU v7x, 4 to 16 chips | sglang-torchtpu | 867 to 1,027 decode tok/s per chip on one 4-chip host | [models/inkling-2-small](models/inkling-2-small/) |
 
-## Models
-
-| Model | Params (Active) | TPU Hardware | Engine | Precision | Highlights | Recipe |
-| --- | --- | --- | --- | --- | --- | --- |
-| [thinkingmachines/Inkling-2-Small](https://huggingface.co/thinkingmachines/Inkling-2-Small) | 594B (17B) | TPU v7x (4 / 8 / 16 chips) | [sglang-torchtpu](https://github.com/sgl-project/sglang-torchtpu) + [llm-d](https://github.com/llm-d/llm-d) | Packed NVFP4 W4A16 & Native FP8 W8A8 | 867–1,027 tok/s/chip decode; 16,238 tok/s/chip AgentX 256k w/ Raiden HiCache; 99–100% GSM8K | [models/inkling-2-small](models/inkling-2-small/) |
-
-## Repository Structure
+Layout of a model folder:
 
 ```text
-tpu-inference-recipes/
-└── models/
-    └── <model-name>/
-        ├── README.md        # Sizing, tuning notes, benchmarks, and charts
-        ├── assets/          # Benchmark SVG charts
-        ├── sglang/          # Server launch scripts (single-host, long-context, multi-host, P/D)
-        └── gke-llmd/        # GKE TPU manifests and prefix-cache-aware llm-d router configs
+models/<model>/
+  README.md    benchmarks, then configs
+  sglang/      launch scripts
+  gke-llmd/    GKE and router manifests
+  assets/      charts
 ```
 
-## License
-
-Apache 2.0 — see [LICENSE](LICENSE).
+Apache 2.0, see [LICENSE](LICENSE).
