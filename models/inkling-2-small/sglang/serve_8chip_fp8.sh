@@ -97,7 +97,7 @@ exec python3 -m sglang.launch_server \
   --enable-torch-compile \
   --tpu-compile-tracer direct \
   --tpu-compile-bs 1 4 8 16 32 64 128 192 256 \
-  --tpu-compile-tokens 1024 2048 4096 8192 \
+  --tpu-compile-tokens 1024 8192 \
   --speculative-algorithm DSPARK \
   --speculative-draft-model-path "${MODEL_PATH}" \
   --speculative-num-draft-tokens 8 \
